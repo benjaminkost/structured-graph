@@ -28,6 +28,7 @@ export class VaultHierarchyIndex {
             siblings: string[];
         }
     >();
+    private fileSignatures = new Map<string, string>();
 
     constructor(app: App, getSettings: () => StructuredGraphSettings) {
         this.app = app;
@@ -45,6 +46,7 @@ export class VaultHierarchyIndex {
         this.siblings.clear();
         this.requiresMap.clear();
         this.sourceContributions.clear();
+        this.fileSignatures.clear();
 
         for (const file of this.app.vault.getMarkdownFiles()) {
             this.indexFile(file);
@@ -52,12 +54,20 @@ export class VaultHierarchyIndex {
         this.built = true;
     }
 
-    updateFile(file: TFile): void {
-        if (!this.built) return;
-        this.removeFile(file.path);
-        if (file.extension === "md") {
-            this.indexFile(file);
+    updateFile(file: TFile): boolean {
+        if (!this.built) return false;
+        if (file.extension !== "md") {
+            const hadEntry = this.fileSignatures.has(file.path);
+            this.removeFile(file.path);
+            return hadEntry;
         }
+        const nextSig = this.computeFileSignature(file);
+        if (this.fileSignatures.get(file.path) === nextSig) {
+            return false;
+        }
+        this.removeFile(file.path);
+        this.indexFile(file, nextSig);
+        return true;
     }
 
     removeFile(path: string): void {
@@ -79,6 +89,7 @@ export class VaultHierarchyIndex {
             this.sourceContributions.delete(path);
         }
         this.requiresMap.delete(path);
+        this.fileSignatures.delete(path);
     }
 
     private normalizeFieldSet(fields: string[]): Set<string> {
@@ -99,9 +110,59 @@ export class VaultHierarchyIndex {
         return set;
     }
 
-    private indexFile(file: TFile): void {
+    private computeFileSignature(file: TFile): string {
+        const cache = this.app.metadataCache.getFileCache(file);
+        if (!cache) return "";
+
+        const settings = this.getSettings();
+        const relevantKeys = new Set<string>([
+            ...this.normalizeFieldSet(settings.upFields),
+            ...this.normalizeFieldSet(settings.downFields),
+            ...this.normalizeFieldSet(settings.siblingFields),
+            ...this.normalizeFieldSet(settings.requiresFields),
+        ]);
+        const requiresSet = this.normalizeFieldSet(settings.requiresFields);
+
+        const parts: string[] = [this.getFileDisplayLabel(file)];
+
+        const statusKey = settings.statusField.trim();
+        if (statusKey) {
+            parts.push(`st:${String(cache.frontmatter?.[statusKey] ?? "")}`);
+        }
+
+        if (cache.frontmatterLinks) {
+            for (const lc of cache.frontmatterLinks) {
+                const k = lc.key.split(".")[0].trim().toLowerCase();
+                if (relevantKeys.has(k)) {
+                    parts.push(`fl:${k}:${lc.link}|${lc.displayText ?? ""}`);
+                }
+            }
+        }
+
+        if (cache.frontmatter) {
+            for (const [fmKey, fmVal] of Object.entries(cache.frontmatter)) {
+                if (requiresSet.has(fmKey.trim().toLowerCase()) && fmVal) {
+                    parts.push(`rq:${JSON.stringify(fmVal)}`);
+                }
+            }
+        }
+
+        const tags = getAllTags(cache);
+        if (tags && tags.length > 0) {
+            parts.push(`tg:${tags.join(",")}`);
+        }
+
+        return parts.join("\x1f");
+    }
+
+    private indexFile(file: TFile, precomputedSignature?: string): void {
         const cache = this.app.metadataCache.getFileCache(file);
         if (!cache) return;
+
+        this.fileSignatures.set(
+            file.path,
+            precomputedSignature ?? this.computeFileSignature(file)
+        );
 
         const settings = this.getSettings();
         const upSet = this.normalizeFieldSet(settings.upFields);

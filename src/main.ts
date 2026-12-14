@@ -49,8 +49,9 @@ export default class StructuredGraphPlugin extends Plugin {
         this.registerEvent(
             this.app.metadataCache.on("changed", (file) => {
                 if (file.extension !== "md") return;
-                this.index.updateFile(file);
-                this.scheduleRefresh();
+                if (this.index.updateFile(file)) {
+                    this.scheduleRefresh();
+                }
             })
         );
 
@@ -124,15 +125,15 @@ export default class StructuredGraphPlugin extends Plugin {
             .filter((view): view is StructuredGraphView => view instanceof StructuredGraphView);
     }
 
-    refreshOpenViews(): void {
+    refreshOpenViews(force = false): void {
         for (const view of this.getOpenViews()) {
-            view.refresh();
+            view.refresh(force);
         }
     }
 
     rebuildIndexAndRefresh(): void {
         this.index.rebuild();
-        this.refreshOpenViews();
+        this.refreshOpenViews(true);
     }
 
     private scheduleRefresh(): void {

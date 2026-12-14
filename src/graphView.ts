@@ -32,6 +32,10 @@ export class StructuredGraphView extends ItemView {
 
     private tapTimer: number | null = null;
     private lastTappedId: string | null = null;
+    private pendingRender = false;
+    private lastWidth = 0;
+    private lastHeight = 0;
+    private lastSubgraphSignature = "";
 
     constructor(leaf: WorkspaceLeaf, plugin: StructuredGraphPlugin) {
         super(leaf);
@@ -68,8 +72,21 @@ export class StructuredGraphView extends ItemView {
             this.openNote(path);
         });
 
-        this.resizeObserver = new ResizeObserver(() => {
-            this.cy?.resize();
+        this.resizeObserver = new ResizeObserver((entries) => {
+            const rect = entries[0]?.contentRect;
+            const w = Math.round(rect?.width ?? this.canvasEl.clientWidth);
+            const h = Math.round(rect?.height ?? this.canvasEl.clientHeight);
+            if (w === this.lastWidth && h === this.lastHeight) return;
+            this.lastWidth = w;
+            this.lastHeight = h;
+            if (w > 0 && h > 0) {
+                if (this.pendingRender) {
+                    this.pendingRender = false;
+                    this.renderGraph(true);
+                } else {
+                    this.cy?.resize();
+                }
+            }
         });
         this.resizeObserver.observe(this.canvasEl);
 
@@ -116,8 +133,8 @@ export class StructuredGraphView extends ItemView {
         this.renderGraph();
     }
 
-    refresh(): void {
-        this.renderGraph();
+    refresh(force = false): void {
+        this.renderGraph(force);
     }
 
     private buildToolbar(parent: HTMLElement): void {
@@ -185,23 +202,37 @@ export class StructuredGraphView extends ItemView {
         setIcon(this.lockBtn, this.isLocked ? "lock" : "unlock");
     }
 
-    private renderGraph(): void {
+    private renderGraph(force = false): void {
         this.requiresTooltip?.hideImmediate();
 
         if (!this.centerPath || !this.app.vault.getFileByPath(this.centerPath)) {
             this.emptyEl.removeClass("is-hidden");
             this.footerEl.setText("");
+            this.lastSubgraphSignature = "";
+            this.pendingRender = false;
             this.cy?.destroy();
             this.cy = null;
             return;
         }
         this.emptyEl.addClass("is-hidden");
 
+        if (this.canvasEl.clientWidth === 0 || this.canvasEl.clientHeight === 0) {
+            this.pendingRender = true;
+            return;
+        }
+        this.pendingRender = false;
+
         const subgraph = this.plugin.index.extractSubgraph(
             this.centerPath,
             this.depth,
             this.searchQuery
         );
+
+        const nextSignature = this.computeSubgraphSignature(subgraph);
+        if (!force && this.cy && nextSignature === this.lastSubgraphSignature) {
+            return;
+        }
+        this.lastSubgraphSignature = nextSignature;
 
         const elements = this.buildElements(subgraph);
 
@@ -219,6 +250,19 @@ export class StructuredGraphView extends ItemView {
         this.applyRequiresIndicatorClass();
         this.bindCytoscapeEvents();
         this.updateFooter(subgraph);
+    }
+
+    private computeSubgraphSignature(subgraph: SubgraphData): string {
+        const s = this.plugin.settings;
+        const header = `${this.centerPath}|${this.depth}|${this.searchQuery}|${s.showStatusBorder}|${s.treeStepX}|${s.treeStepY}`;
+        const nodesSig = subgraph.nodes
+            .map(
+                (n) =>
+                    `${n.id}:${n.label}:${n.shape}:${n.color}:${n.status}:${n.requiresCount}:${n.isCenter ? 1 : 0}`
+            )
+            .join(";");
+        const edgesSig = subgraph.edges.map((e) => e.id).join(";");
+        return `${header}#${nodesSig}#${edgesSig}`;
     }
 
     private buildElements(subgraph: SubgraphData): ElementDefinition[] {

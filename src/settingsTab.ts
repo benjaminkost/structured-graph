@@ -212,7 +212,7 @@ export class StructuredGraphSettingTab extends PluginSettingTab {
                     .onChange(async (value) => {
                         this.plugin.settings.showRequiresOnHover = value;
                         await this.plugin.saveSettings();
-                        this.plugin.refreshOpenViews();
+                        this.plugin.refreshOpenViews(true);
                     })
             );
 
