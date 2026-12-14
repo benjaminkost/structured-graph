@@ -1,0 +1,31 @@
+{
+  "name": "hierarchy-graph",
+  "version": "1.0.0",
+  "description": "Dedicated Cytoscape-based Obsidian graph view for Tree hierarchy (up/parent, sibling, down/child) with interactive requires hover lists.",
+  "main": "main.js",
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "tsc --noEmit && node esbuild.config.mjs production",
+    "deploy": "npm run build && test -n \"$OBSIDIAN_VAULT\" && mkdir -p \"$OBSIDIAN_VAULT/.obsidian/plugins/hierarchy-graph\" && cp main.js manifest.json styles.css \"$OBSIDIAN_VAULT/.obsidian/plugins/hierarchy-graph/\""
+  },
+  "keywords": [
+    "obsidian",
+    "obsidian-plugin",
+    "graph",
+    "hierarchy",
+    "cytoscape"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "cytoscape": "^3.30.4"
+  },
+  "devDependencies": {
+    "@types/cytoscape": "^3.19.15",
+    "@types/node": "^20.17.0",
+    "builtin-modules": "3.3.0",
+    "esbuild": "^0.25.0",
+    "obsidian": "latest",
+    "tslib": "2.4.0",
+    "typescript": "^5.7.3"
+  }
+}

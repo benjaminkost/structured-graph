@@ -1,0 +1,498 @@
+import { ItemView, setIcon, TFile, WorkspaceLeaf } from "obsidian";
+import cytoscape, { Core, ElementDefinition, NodeSingular, StylesheetStyle } from "cytoscape";
+import { computeTreePositions } from "./layouts";
+import { RequiresTooltip } from "./requiresTooltip";
+import {
+    GraphNodeData,
+    SubgraphData,
+    VIEW_TYPE_HIERARCHY_GRAPH,
+} from "./types";
+import type HierarchyGraphPlugin from "./main";
+
+export class HierarchyGraphView extends ItemView {
+    private plugin: HierarchyGraphPlugin;
+    private cy: Core | null = null;
+    private resizeObserver: ResizeObserver | null = null;
+    private requiresTooltip: RequiresTooltip | null = null;
+
+    private centerPath: string | null = null;
+    private depth: number;
+    private isLocked = false;
+    private searchQuery = "";
+
+    private toolbarEl!: HTMLDivElement;
+    private canvasEl!: HTMLDivElement;
+    private emptyEl!: HTMLDivElement;
+    private footerEl!: HTMLDivElement;
+    private searchInput!: HTMLInputElement;
+
+    private depthButtons = new Map<number, HTMLButtonElement>();
+    private requiresBtn!: HTMLButtonElement;
+    private lockBtn!: HTMLButtonElement;
+
+    private tapTimer: number | null = null;
+    private lastTappedId: string | null = null;
+
+    constructor(leaf: WorkspaceLeaf, plugin: HierarchyGraphPlugin) {
+        super(leaf);
+        this.plugin = plugin;
+        this.depth = plugin.settings.defaultDepth;
+    }
+
+    getViewType(): string {
+        return VIEW_TYPE_HIERARCHY_GRAPH;
+    }
+
+    getDisplayText(): string {
+        return "Hierarchy Graph";
+    }
+
+    getIcon(): string {
+        return "git-fork";
+    }
+
+    async onOpen(): Promise<void> {
+        const container = this.contentEl;
+        container.empty();
+        container.addClass("hg-view-container");
+
+        this.buildToolbar(container);
+        this.canvasEl = container.createDiv({ cls: "hg-canvas" });
+        this.emptyEl = container.createDiv({
+            cls: "hg-empty-state is-hidden",
+            text: "Open a Markdown note to display its hierarchy.",
+        });
+        this.footerEl = container.createDiv({ cls: "hg-footer" });
+
+        this.requiresTooltip = new RequiresTooltip(this.app, container, (path) => {
+            this.openNote(path);
+        });
+
+        this.resizeObserver = new ResizeObserver(() => {
+            this.cy?.resize();
+        });
+        this.resizeObserver.observe(this.canvasEl);
+
+        const activeFile = this.app.workspace.getActiveFile();
+        if (activeFile && activeFile.extension === "md") {
+            this.centerPath = activeFile.path;
+        }
+        this.renderGraph();
+    }
+
+    async onClose(): Promise<void> {
+        if (this.tapTimer !== null) {
+            window.clearTimeout(this.tapTimer);
+            this.tapTimer = null;
+        }
+        this.resizeObserver?.disconnect();
+        this.resizeObserver = null;
+        this.requiresTooltip?.destroy();
+        this.requiresTooltip = null;
+        this.cy?.destroy();
+        this.cy = null;
+    }
+
+    setDepth(depth: number): void {
+        this.depth = depth;
+        this.updateToolbarState();
+        this.renderGraph();
+    }
+
+    toggleRequiresHover(): void {
+        this.plugin.settings.showRequiresOnHover = !this.plugin.settings.showRequiresOnHover;
+        this.plugin.saveSettings();
+        if (!this.plugin.settings.showRequiresOnHover) {
+            this.requiresTooltip?.hideImmediate();
+        }
+        this.updateToolbarState();
+        this.applyRequiresIndicatorClass();
+    }
+
+    setCenterPath(path: string, force = false): void {
+        if (this.isLocked && !force) return;
+        if (this.centerPath === path && !force) return;
+        this.centerPath = path;
+        this.renderGraph();
+    }
+
+    refresh(): void {
+        this.renderGraph();
+    }
+
+    private buildToolbar(parent: HTMLElement): void {
+        this.toolbarEl = parent.createDiv({ cls: "hg-toolbar" });
+
+        const depthGroup = this.toolbarEl.createDiv({ cls: "hg-btn-group" });
+        for (const [val, label] of [[1, "1"], [2, "2"], [3, "3"], [0, "∞"]] as [number, string][]) {
+            const btn = depthGroup.createEl("button", {
+                cls: "hg-btn hg-btn-compact",
+                text: label,
+                attr: { title: val === 0 ? "Show full connected hierarchy" : `Depth: ${val} hop(s)` },
+            });
+            btn.addEventListener("click", () => this.setDepth(val));
+            this.depthButtons.set(val, btn);
+        }
+
+        const actionsGroup = this.toolbarEl.createDiv({ cls: "hg-btn-group" });
+
+        this.requiresBtn = actionsGroup.createEl("button", {
+            cls: "hg-btn",
+            attr: { title: "Toggle requires hover list" },
+        });
+        setIcon(this.requiresBtn.createSpan({ cls: "hg-btn-icon" }), "list-checks");
+        this.requiresBtn.createSpan({ text: "Requires" });
+        this.requiresBtn.addEventListener("click", () => this.toggleRequiresHover());
+
+        this.lockBtn = actionsGroup.createEl("button", {
+            cls: "hg-btn hg-btn-icon-only",
+            attr: { title: "Lock current center note" },
+        });
+        this.lockBtn.addEventListener("click", () => {
+            this.isLocked = !this.isLocked;
+            this.updateToolbarState();
+        });
+
+        const fitBtn = actionsGroup.createEl("button", {
+            cls: "hg-btn hg-btn-icon-only",
+            attr: { title: "Fit graph to view" },
+        });
+        setIcon(fitBtn, "maximize-2");
+        fitBtn.addEventListener("click", () => {
+            this.cy?.fit(undefined, 36);
+        });
+
+        this.searchInput = this.toolbarEl.createEl("input", {
+            cls: "hg-search-input",
+            type: "search",
+            placeholder: "Filter (name / #tag)…",
+        });
+        this.searchInput.addEventListener("input", () => {
+            this.searchQuery = this.searchInput.value;
+            this.renderGraph();
+        });
+
+        this.updateToolbarState();
+    }
+
+    private updateToolbarState(): void {
+        for (const [d, btn] of this.depthButtons) {
+            btn.toggleClass("is-active", d === this.depth);
+        }
+        this.requiresBtn.toggleClass("is-active", this.plugin.settings.showRequiresOnHover);
+        this.lockBtn.toggleClass("is-active", this.isLocked);
+        this.lockBtn.empty();
+        setIcon(this.lockBtn, this.isLocked ? "lock" : "unlock");
+    }
+
+    private renderGraph(): void {
+        this.requiresTooltip?.hideImmediate();
+
+        if (!this.centerPath || !this.app.vault.getFileByPath(this.centerPath)) {
+            this.emptyEl.removeClass("is-hidden");
+            this.footerEl.setText("");
+            this.cy?.destroy();
+            this.cy = null;
+            return;
+        }
+        this.emptyEl.addClass("is-hidden");
+
+        const subgraph = this.plugin.index.extractSubgraph(
+            this.centerPath,
+            this.depth,
+            this.searchQuery
+        );
+
+        const elements = this.buildElements(subgraph);
+
+        this.cy?.destroy();
+        this.cy = cytoscape({
+            container: this.canvasEl,
+            elements,
+            style: this.getCytoscapeStyle(),
+            minZoom: 0.15,
+            maxZoom: 3.5,
+            wheelSensitivity: 0.25,
+        });
+
+        this.applyLayout(subgraph);
+        this.applyRequiresIndicatorClass();
+        this.bindCytoscapeEvents();
+        this.updateFooter(subgraph);
+    }
+
+    private buildElements(subgraph: SubgraphData): ElementDefinition[] {
+        const elements: ElementDefinition[] = [];
+
+        for (const node of subgraph.nodes) {
+            const classes: string[] = [];
+            if (node.isCenter) classes.push("is-center");
+            if (this.plugin.settings.showStatusBorder) {
+                if (node.status === true) classes.push("status-true");
+                else if (node.status === false) classes.push("status-false");
+            }
+            if (this.plugin.settings.showRequiresOnHover && node.requiresCount > 0) {
+                classes.push("has-requires");
+            }
+
+            elements.push({
+                group: "nodes",
+                data: {
+                    id: node.id,
+                    label: this.truncateLabel(node.label, 38),
+                    fullLabel: node.label,
+                    shape: node.shape,
+                    color: node.color,
+                    requiresCount: node.requiresCount,
+                },
+                classes: classes.join(" "),
+            });
+        }
+
+        for (const edge of subgraph.edges) {
+            elements.push({
+                group: "edges",
+                data: {
+                    id: edge.id,
+                    source: edge.source,
+                    target: edge.target,
+                    kind: edge.kind,
+                    linkType: edge.linkType,
+                },
+                classes: `edge-${edge.kind}`,
+            });
+        }
+
+        return elements;
+    }
+
+    private applyLayout(subgraph: SubgraphData): void {
+        if (!this.cy || !this.centerPath) return;
+
+        const positions = Object.fromEntries(
+            computeTreePositions(
+                subgraph,
+                this.centerPath,
+                this.plugin.settings.treeStepX,
+                this.plugin.settings.treeStepY
+            )
+        );
+        this.cy
+            .layout({
+                name: "preset",
+                positions,
+                fit: true,
+                padding: 40,
+            })
+            .run();
+    }
+
+    private applyRequiresIndicatorClass(): void {
+        if (!this.cy) return;
+        const show = this.plugin.settings.showRequiresOnHover;
+        this.cy.nodes().forEach((node) => {
+            const count = Number(node.data("requiresCount") ?? 0);
+            node.toggleClass("has-requires", show && count > 0);
+        });
+    }
+
+    private bindCytoscapeEvents(): void {
+        if (!this.cy) return;
+
+        this.cy.on("mouseover", "node", (evt) => {
+            const node = evt.target as NodeSingular;
+            node.addClass("is-hovered");
+            node.connectedEdges().addClass("is-highlighted");
+
+            if (!this.plugin.settings.showRequiresOnHover) return;
+            const nodeId = node.id();
+            const entries = this.plugin.index.getRequires(nodeId);
+            if (entries.length === 0) return;
+
+            const orig = evt.originalEvent as MouseEvent | undefined;
+            const rect = this.canvasEl.getBoundingClientRect();
+            const clientX =
+                orig && typeof orig.clientX === "number"
+                    ? orig.clientX
+                    : rect.left + evt.renderedPosition.x;
+            const clientY =
+                orig && typeof orig.clientY === "number"
+                    ? orig.clientY
+                    : rect.top + evt.renderedPosition.y;
+
+            this.requiresTooltip?.show(
+                String(node.data("fullLabel") ?? node.data("label")),
+                entries,
+                clientX,
+                clientY
+            );
+        });
+
+        this.cy.on("mouseout", "node", (evt) => {
+            const node = evt.target as NodeSingular;
+            node.removeClass("is-hovered");
+            node.connectedEdges().removeClass("is-highlighted");
+            this.requiresTooltip?.scheduleHide();
+        });
+
+        this.cy.on("pan zoom", () => {
+            this.requiresTooltip?.hideImmediate();
+        });
+
+        this.cy.on("tap", "node", (evt) => {
+            const nodeId = evt.target.id();
+            if (this.tapTimer !== null && this.lastTappedId === nodeId) {
+                window.clearTimeout(this.tapTimer);
+                this.tapTimer = null;
+                this.lastTappedId = null;
+                this.setCenterPath(nodeId, true);
+                return;
+            }
+
+            if (this.tapTimer !== null) {
+                window.clearTimeout(this.tapTimer);
+            }
+            this.lastTappedId = nodeId;
+            this.tapTimer = window.setTimeout(() => {
+                this.tapTimer = null;
+                this.lastTappedId = null;
+                this.openNote(nodeId);
+            }, 220);
+        });
+    }
+
+    private openNote(path: string): void {
+        const file = this.app.vault.getFileByPath(path);
+        if (!(file instanceof TFile)) return;
+        const leaf = this.plugin.settings.openInNewTab
+            ? this.app.workspace.getLeaf("tab")
+            : this.app.workspace.getLeaf(false);
+        leaf.openFile(file);
+    }
+
+    private updateFooter(subgraph: SubgraphData): void {
+        const centerNode: GraphNodeData | undefined = subgraph.nodes.find((n) => n.isCenter);
+        const title = centerNode?.label ?? this.centerPath ?? "";
+        this.footerEl.setText(
+            `${title}  •  ${subgraph.nodes.length} nodes, ${subgraph.edges.length} edges  •  Click: Open | Double-click: Focus`
+        );
+    }
+
+    private truncateLabel(text: string, maxLen: number): string {
+        if (text.length <= maxLen) return text;
+        return text.slice(0, maxLen - 1) + "…";
+    }
+
+    private getCytoscapeStyle(): StylesheetStyle[] {
+        const bodyStyle = getComputedStyle(document.body);
+        const textColor = bodyStyle.getPropertyValue("--text-normal").trim() || "#dcddde";
+        const mutedText = bodyStyle.getPropertyValue("--text-muted").trim() || "#999";
+        const bgPrimary = bodyStyle.getPropertyValue("--background-primary").trim() || "#1e1e1e";
+
+        return [
+            {
+                selector: "node",
+                style: {
+                    label: "data(label)",
+                    "font-size": 11,
+                    "font-family": "var(--font-interface, sans-serif)",
+                    color: textColor,
+                    "text-valign": "bottom",
+                    "text-halign": "center",
+                    "text-margin-y": 6,
+                    "text-wrap": "wrap",
+                    "text-max-width": "145px",
+                    "text-background-color": bgPrimary,
+                    "text-background-opacity": 0.78,
+                    "text-background-padding": "2px",
+                    "text-background-shape": "roundrectangle",
+                    width: 30,
+                    height: 30,
+                    "background-color": "data(color)",
+                    "border-width": 2,
+                    "border-color": bgPrimary,
+                    shape: "data(shape)" as unknown as cytoscape.Css.NodeShape,
+                },
+            },
+            {
+                selector: "node.status-true",
+                style: {
+                    "border-color": "#22c55e",
+                    "border-width": 3,
+                },
+            },
+            {
+                selector: "node.status-false",
+                style: {
+                    "border-color": "#ef4444",
+                    "border-width": 3,
+                },
+            },
+            {
+                selector: "node.has-requires",
+                style: {
+                    "outline-width": 2,
+                    "outline-color": "#e05252",
+                    "outline-offset": 3,
+                    "outline-opacity": 0.75,
+                },
+            },
+            {
+                selector: "node.is-center",
+                style: {
+                    width: 38,
+                    height: 38,
+                    "border-color": "#f59e0b",
+                    "border-width": 4,
+                    "font-weight": "bold",
+                },
+            },
+            {
+                selector: "node.is-hovered",
+                style: {
+                    "overlay-color": "#f59e0b",
+                    "overlay-opacity": 0.16,
+                    "z-index": 20,
+                },
+            },
+            {
+                selector: "edge",
+                style: {
+                    width: 2,
+                    "curve-style": "bezier",
+                    "line-color": mutedText,
+                    "target-arrow-color": mutedText,
+                    "target-arrow-shape": "triangle",
+                    "arrow-scale": 0.9,
+                    opacity: 0.8,
+                },
+            },
+            {
+                selector: "edge.edge-hierarchy",
+                style: {
+                    "line-color": "#4c8bf5",
+                    "target-arrow-color": "#4c8bf5",
+                    "target-arrow-shape": "triangle",
+                    width: 2.2,
+                },
+            },
+            {
+                selector: "edge.edge-sibling",
+                style: {
+                    "line-color": "#a78bfa",
+                    "line-style": "dashed",
+                    "target-arrow-shape": "none",
+                    width: 2,
+                },
+            },
+            {
+                selector: "edge.is-highlighted",
+                style: {
+                    width: 3.4,
+                    opacity: 1,
+                    "z-index": 15,
+                },
+            },
+        ];
+    }
+}

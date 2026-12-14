@@ -1,0 +1,9 @@
+{
+  "id": "hierarchy-graph",
+  "name": "Hierarchy Graph",
+  "version": "1.0.0",
+  "minAppVersion": "1.5.0",
+  "description": "Standalone graph view with Tree hierarchy (up/parent, sibling, down/child) and interactive requires hover lists.",
+  "author": "benjaminkost",
+  "isDesktopOnly": false
+}
