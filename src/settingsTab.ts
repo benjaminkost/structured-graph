@@ -1,5 +1,5 @@
 import { App, PluginSettingTab, Setting } from "obsidian";
-import type HierarchyGraphPlugin from "./main";
+import type StructuredGraphPlugin from "./main";
 import { NodeShapeType, NodeStyleMatchType, NodeStyleRule } from "./types";
 
 const SHAPE_OPTIONS: Record<NodeShapeType, string> = {
@@ -11,10 +11,10 @@ const SHAPE_OPTIONS: Record<NodeShapeType, string> = {
     triangle: "Triangle",
 };
 
-export class HierarchyGraphSettingTab extends PluginSettingTab {
-    private plugin: HierarchyGraphPlugin;
+export class StructuredGraphSettingTab extends PluginSettingTab {
+    private plugin: StructuredGraphPlugin;
 
-    constructor(app: App, plugin: HierarchyGraphPlugin) {
+    constructor(app: App, plugin: StructuredGraphPlugin) {
         super(app, plugin);
         this.plugin = plugin;
     }
@@ -30,7 +30,7 @@ export class HierarchyGraphSettingTab extends PluginSettingTab {
         const { containerEl } = this;
         containerEl.empty();
 
-        containerEl.createEl("h2", { text: "Hierarchy Graph Settings" });
+        containerEl.createEl("h2", { text: "Structured Graph Settings" });
 
         // -------------------- Frontmatter Fields --------------------
         containerEl.createEl("h3", { text: "Frontmatter Fields" });

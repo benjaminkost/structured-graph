@@ -1,8 +1,8 @@
-# Hierarchy Graph for Obsidian
+# Structured Graph for Obsidian
 
 A standalone, Cytoscape-based Obsidian graph view that visualizes your notes as a deterministic **top-down tree hierarchy** with an interactive **`requires` hover list**.
 
-Unlike plugins that monkey-patch Obsidian's internal PixiJS graph renderer, **Hierarchy Graph** runs in its own dedicated Obsidian view, keeping layouts predictable and stable across Obsidian updates.
+Unlike plugins that monkey-patch Obsidian's internal PixiJS graph renderer, **Structured Graph** runs in its own dedicated Obsidian view, keeping layouts predictable and stable across Obsidian updates.
 
 ## Recommended Vault Structure
 
@@ -51,7 +51,7 @@ requires:
 
 ## Commands
 
-- `Open Hierarchy Graph` — Opens or reveals the Hierarchy Graph view.
+- `Open Structured Graph` — Opens or reveals the Structured Graph view.
 - `Toggle requires hover list` — Toggles the `requires` hover overlay.
 
 ## Development & Build

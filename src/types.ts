@@ -1,4 +1,4 @@
-export const VIEW_TYPE_HIERARCHY_GRAPH = "hierarchy-graph-view";
+export const VIEW_TYPE_STRUCTURED_GRAPH = "structured-graph-view";
 
 export type NodeShapeType =
     | "ellipse"
@@ -53,7 +53,7 @@ export interface SubgraphData {
     siblings: Map<string, Set<string>>;
 }
 
-export interface HierarchyGraphSettings {
+export interface StructuredGraphSettings {
     // Frontmatter field configuration
     upFields: string[];
     downFields: string[];
@@ -76,7 +76,7 @@ export interface HierarchyGraphSettings {
     treeStepY: number;
 }
 
-export const DEFAULT_SETTINGS: HierarchyGraphSettings = {
+export const DEFAULT_SETTINGS: StructuredGraphSettings = {
     upFields: ["up", "parent", "parents"],
     downFields: ["down", "child", "childs"],
     siblingFields: ["sibling", "siblings"],

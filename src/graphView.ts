@@ -5,12 +5,12 @@ import { RequiresTooltip } from "./requiresTooltip";
 import {
     GraphNodeData,
     SubgraphData,
-    VIEW_TYPE_HIERARCHY_GRAPH,
+    VIEW_TYPE_STRUCTURED_GRAPH,
 } from "./types";
-import type HierarchyGraphPlugin from "./main";
+import type StructuredGraphPlugin from "./main";
 
-export class HierarchyGraphView extends ItemView {
-    private plugin: HierarchyGraphPlugin;
+export class StructuredGraphView extends ItemView {
+    private plugin: StructuredGraphPlugin;
     private cy: Core | null = null;
     private resizeObserver: ResizeObserver | null = null;
     private requiresTooltip: RequiresTooltip | null = null;
@@ -33,18 +33,18 @@ export class HierarchyGraphView extends ItemView {
     private tapTimer: number | null = null;
     private lastTappedId: string | null = null;
 
-    constructor(leaf: WorkspaceLeaf, plugin: HierarchyGraphPlugin) {
+    constructor(leaf: WorkspaceLeaf, plugin: StructuredGraphPlugin) {
         super(leaf);
         this.plugin = plugin;
         this.depth = plugin.settings.defaultDepth;
     }
 
     getViewType(): string {
-        return VIEW_TYPE_HIERARCHY_GRAPH;
+        return VIEW_TYPE_STRUCTURED_GRAPH;
     }
 
     getDisplayText(): string {
-        return "Hierarchy Graph";
+        return "Structured Graph";
     }
 
     getIcon(): string {

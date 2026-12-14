@@ -2,9 +2,9 @@ import { App, getAllTags, getLinkpath, TFile } from "obsidian";
 import {
     GraphEdgeData,
     GraphNodeData,
-    HierarchyGraphSettings,
     NodeShapeType,
     RequiresEntry,
+    StructuredGraphSettings,
     SubgraphData,
 } from "./types";
 
@@ -12,7 +12,7 @@ const MAX_TREE_NODES = 350;
 
 export class VaultHierarchyIndex {
     private app: App;
-    private getSettings: () => HierarchyGraphSettings;
+    private getSettings: () => StructuredGraphSettings;
     private built = false;
 
     private parents = new Map<string, Set<string>>();
@@ -29,7 +29,7 @@ export class VaultHierarchyIndex {
         }
     >();
 
-    constructor(app: App, getSettings: () => HierarchyGraphSettings) {
+    constructor(app: App, getSettings: () => StructuredGraphSettings) {
         this.app = app;
         this.getSettings = getSettings;
     }

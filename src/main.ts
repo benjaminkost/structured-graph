@@ -1,15 +1,15 @@
 import { Plugin, TFile, WorkspaceLeaf } from "obsidian";
-import { HierarchyGraphView } from "./graphView";
-import { HierarchyGraphSettingTab } from "./settingsTab";
+import { StructuredGraphView } from "./graphView";
+import { StructuredGraphSettingTab } from "./settingsTab";
 import {
     DEFAULT_SETTINGS,
-    HierarchyGraphSettings,
-    VIEW_TYPE_HIERARCHY_GRAPH,
+    StructuredGraphSettings,
+    VIEW_TYPE_STRUCTURED_GRAPH,
 } from "./types";
 import { VaultHierarchyIndex } from "./vaultIndex";
 
-export default class HierarchyGraphPlugin extends Plugin {
-    settings: HierarchyGraphSettings = { ...DEFAULT_SETTINGS };
+export default class StructuredGraphPlugin extends Plugin {
+    settings: StructuredGraphSettings = { ...DEFAULT_SETTINGS };
     index!: VaultHierarchyIndex;
     private refreshTimer: number | null = null;
 
@@ -18,16 +18,16 @@ export default class HierarchyGraphPlugin extends Plugin {
         this.index = new VaultHierarchyIndex(this.app, () => this.settings);
 
         this.registerView(
-            VIEW_TYPE_HIERARCHY_GRAPH,
-            (leaf) => new HierarchyGraphView(leaf, this)
+            VIEW_TYPE_STRUCTURED_GRAPH,
+            (leaf) => new StructuredGraphView(leaf, this)
         );
 
-        this.addRibbonIcon("git-fork", "Open Hierarchy Graph", () => {
+        this.addRibbonIcon("git-fork", "Open Structured Graph", () => {
             this.activateView();
         });
 
         this.addCommands();
-        this.addSettingTab(new HierarchyGraphSettingTab(this.app, this));
+        this.addSettingTab(new StructuredGraphSettingTab(this.app, this));
 
         this.app.workspace.onLayoutReady(() => {
             this.index.rebuild();
@@ -96,14 +96,14 @@ export default class HierarchyGraphPlugin extends Plugin {
         const activeFile = workspace.getActiveFile();
 
         let leaf: WorkspaceLeaf | null =
-            workspace.getLeavesOfType(VIEW_TYPE_HIERARCHY_GRAPH)[0] ?? null;
+            workspace.getLeavesOfType(VIEW_TYPE_STRUCTURED_GRAPH)[0] ?? null;
         if (!leaf) {
             leaf = workspace.getRightLeaf(false);
             if (!leaf) {
                 leaf = workspace.getLeaf(true);
             }
             await leaf.setViewState({
-                type: VIEW_TYPE_HIERARCHY_GRAPH,
+                type: VIEW_TYPE_STRUCTURED_GRAPH,
                 active: true,
             });
         }
@@ -111,17 +111,17 @@ export default class HierarchyGraphPlugin extends Plugin {
         workspace.revealLeaf(leaf);
         if (activeFile instanceof TFile && activeFile.extension === "md") {
             const view = leaf.view;
-            if (view instanceof HierarchyGraphView) {
+            if (view instanceof StructuredGraphView) {
                 view.setCenterPath(activeFile.path, true);
             }
         }
     }
 
-    getOpenViews(): HierarchyGraphView[] {
+    getOpenViews(): StructuredGraphView[] {
         return this.app.workspace
-            .getLeavesOfType(VIEW_TYPE_HIERARCHY_GRAPH)
+            .getLeavesOfType(VIEW_TYPE_STRUCTURED_GRAPH)
             .map((leaf) => leaf.view)
-            .filter((view): view is HierarchyGraphView => view instanceof HierarchyGraphView);
+            .filter((view): view is StructuredGraphView => view instanceof StructuredGraphView);
     }
 
     refreshOpenViews(): void {
@@ -147,8 +147,8 @@ export default class HierarchyGraphPlugin extends Plugin {
 
     private addCommands(): void {
         this.addCommand({
-            id: "open-hierarchy-graph",
-            name: "Open Hierarchy Graph",
+            id: "open-structured-graph",
+            name: "Open Structured Graph",
             callback: () => {
                 this.activateView();
             },
