@@ -127,7 +127,12 @@ export class VaultHierarchyIndex {
 
         const statusKey = settings.statusField.trim();
         if (statusKey) {
-            parts.push(`st:${String(cache.frontmatter?.[statusKey] ?? "")}`);
+            const statusVal: unknown = cache.frontmatter?.[statusKey];
+            const statusText =
+                typeof statusVal === "boolean" || typeof statusVal === "string" || typeof statusVal === "number"
+                    ? String(statusVal)
+                    : "";
+            parts.push(`st:${statusText}`);
         }
 
         if (cache.frontmatterLinks) {
@@ -272,7 +277,7 @@ export class VaultHierarchyIndex {
     getFileDisplayLabel(file: TFile, fallbackDisplay?: string): string {
         const labelKey = this.getSettings().labelField.trim();
         if (labelKey) {
-            const fmVal = this.app.metadataCache.getFileCache(file)?.frontmatter?.[labelKey];
+            const fmVal: unknown = this.app.metadataCache.getFileCache(file)?.frontmatter?.[labelKey];
             if (Array.isArray(fmVal) && fmVal.length > 0 && typeof fmVal[0] === "string" && fmVal[0].trim()) {
                 return fmVal[0].trim();
             }
@@ -330,7 +335,7 @@ export class VaultHierarchyIndex {
         let status: boolean | null = null;
         const statusKey = settings.statusField.trim();
         if (statusKey) {
-            const rawStatus = cache?.frontmatter?.[statusKey];
+            const rawStatus: unknown = cache?.frontmatter?.[statusKey];
             if (typeof rawStatus === "boolean") {
                 status = rawStatus;
             } else if (typeof rawStatus === "string") {

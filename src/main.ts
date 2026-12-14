@@ -23,7 +23,7 @@ export default class StructuredGraphPlugin extends Plugin {
         );
 
         this.addRibbonIcon("git-fork", "Open Structured Graph", () => {
-            this.activateView();
+            void this.activateView();
         });
 
         this.addCommands();
@@ -81,7 +81,7 @@ export default class StructuredGraphPlugin extends Plugin {
     }
 
     async loadSettings(): Promise<void> {
-        const data = await this.loadData();
+        const data = (await this.loadData()) as Partial<StructuredGraphSettings> | null;
         this.settings = Object.assign({}, DEFAULT_SETTINGS, data ?? {});
         if (!Array.isArray(this.settings.nodeStyleRules)) {
             this.settings.nodeStyleRules = [];
@@ -109,7 +109,7 @@ export default class StructuredGraphPlugin extends Plugin {
             });
         }
 
-        workspace.revealLeaf(leaf);
+        await workspace.revealLeaf(leaf);
         if (activeFile instanceof TFile && activeFile.extension === "md") {
             const view = leaf.view;
             if (view instanceof StructuredGraphView) {
@@ -148,10 +148,10 @@ export default class StructuredGraphPlugin extends Plugin {
 
     private addCommands(): void {
         this.addCommand({
-            id: "open-structured-graph",
-            name: "Open Structured Graph",
+            id: "open",
+            name: "Open view",
             callback: () => {
-                this.activateView();
+                void this.activateView();
             },
         });
 

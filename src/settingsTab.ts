@@ -30,10 +30,8 @@ export class StructuredGraphSettingTab extends PluginSettingTab {
         const { containerEl } = this;
         containerEl.empty();
 
-        containerEl.createEl("h2", { text: "Structured Graph Settings" });
-
         // -------------------- Frontmatter Fields --------------------
-        containerEl.createEl("h3", { text: "Frontmatter Fields" });
+        new Setting(containerEl).setName("Frontmatter fields").setHeading();
 
         new Setting(containerEl)
             .setName("Parent fields")
@@ -133,7 +131,7 @@ export class StructuredGraphSettingTab extends PluginSettingTab {
             );
 
         // -------------------- Node Appearance & Style Rules --------------------
-        containerEl.createEl("h3", { text: "Node Appearance & Style Rules" });
+        new Setting(containerEl).setName("Node appearance & style rules").setHeading();
 
         new Setting(containerEl)
             .setName("Default node shape & color")
@@ -158,11 +156,10 @@ export class StructuredGraphSettingTab extends PluginSettingTab {
                     })
             );
 
-        const rulesDesc = containerEl.createEl("p", {
-            cls: "setting-item-description",
+        containerEl.createEl("p", {
+            cls: "setting-item-description hg-rules-desc",
             text: "Style rules are evaluated top-to-bottom (first match wins). Match either a folder path prefix (e.g. `Indexes/`) or a tag (e.g. `#project`).",
         });
-        rulesDesc.style.marginBottom = "8px";
 
         const rulesContainer = containerEl.createDiv({ cls: "hg-style-rules-list" });
         this.renderStyleRules(rulesContainer);
@@ -185,7 +182,7 @@ export class StructuredGraphSettingTab extends PluginSettingTab {
         );
 
         // -------------------- Graph & Interaction --------------------
-        containerEl.createEl("h3", { text: "Graph & Interaction" });
+        new Setting(containerEl).setName("Graph & interaction").setHeading();
 
         new Setting(containerEl)
             .setName("Default depth")

@@ -118,7 +118,7 @@ export class StructuredGraphView extends ItemView {
 
     toggleRequiresHover(): void {
         this.plugin.settings.showRequiresOnHover = !this.plugin.settings.showRequiresOnHover;
-        this.plugin.saveSettings();
+        void this.plugin.saveSettings();
         if (!this.plugin.settings.showRequiresOnHover) {
             this.requiresTooltip?.hideImmediate();
         }
@@ -335,7 +335,7 @@ export class StructuredGraphView extends ItemView {
         if (!this.cy) return;
         const show = this.plugin.settings.showRequiresOnHover;
         this.cy.nodes().forEach((node) => {
-            const count = Number(node.data("requiresCount") ?? 0);
+            const count = (node.data("requiresCount") as number | undefined) ?? 0;
             node.toggleClass("has-requires", show && count > 0);
         });
     }
@@ -364,8 +364,10 @@ export class StructuredGraphView extends ItemView {
                     ? orig.clientY
                     : rect.top + evt.renderedPosition.y;
 
+            const fullLabel = node.data("fullLabel") as string | undefined;
+            const shortLabel = node.data("label") as string | undefined;
             this.requiresTooltip?.show(
-                String(node.data("fullLabel") ?? node.data("label")),
+                fullLabel ?? shortLabel ?? nodeId,
                 entries,
                 clientX,
                 clientY
@@ -384,7 +386,8 @@ export class StructuredGraphView extends ItemView {
         });
 
         this.cy.on("tap", "node", (evt) => {
-            const nodeId = evt.target.id();
+            const node = evt.target as NodeSingular;
+            const nodeId: string = node.id();
             if (this.tapTimer !== null && this.lastTappedId === nodeId) {
                 window.clearTimeout(this.tapTimer);
                 this.tapTimer = null;
@@ -411,7 +414,7 @@ export class StructuredGraphView extends ItemView {
         const leaf = this.plugin.settings.openInNewTab
             ? this.app.workspace.getLeaf("tab")
             : this.app.workspace.getLeaf(false);
-        leaf.openFile(file);
+        void leaf.openFile(file);
     }
 
     private updateFooter(subgraph: SubgraphData): void {

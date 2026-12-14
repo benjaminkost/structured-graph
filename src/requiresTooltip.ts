@@ -86,8 +86,10 @@ export class RequiresTooltip {
         x = Math.min(Math.max(8, x), maxX);
         y = Math.min(Math.max(8, y), maxY);
 
-        this.tooltipEl.style.left = `${x}px`;
-        this.tooltipEl.style.top = `${y}px`;
+        this.tooltipEl.setCssStyles({
+            left: `${x}px`,
+            top: `${y}px`,
+        });
     }
 
     scheduleHide(): void {

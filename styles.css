@@ -222,3 +222,7 @@
     flex: 1 1 140px;
     min-width: 120px;
 }
+
+.hg-rules-desc {
+    margin-bottom: 8px;
+}

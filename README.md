@@ -51,7 +51,7 @@ requires:
 
 ## Commands
 
-- `Open Structured Graph` — Opens or reveals the Structured Graph view.
+- `Open view` — Opens or reveals the Structured Graph view.
 - `Toggle requires hover list` — Toggles the `requires` hover overlay.
 
 ## Development & Build
