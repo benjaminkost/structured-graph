@@ -1,6 +1,6 @@
 {
   "name": "structured-graph",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Dedicated Cytoscape-based Obsidian graph view for Tree hierarchy (up/parent, sibling, down/child) with interactive requires hover lists.",
   "main": "main.js",
   "scripts": {
