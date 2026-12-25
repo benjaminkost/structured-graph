@@ -1,5 +1,6 @@
 import { App, getAllTags, getLinkpath, TFile } from "obsidian";
 import {
+    DepthDirection,
     GraphEdgeData,
     GraphNodeData,
     NodeShapeType,
@@ -124,16 +125,6 @@ export class VaultHierarchyIndex {
         const requiresSet = this.normalizeFieldSet(settings.requiresFields);
 
         const parts: string[] = [this.getFileDisplayLabel(file)];
-
-        const statusKey = settings.statusField.trim();
-        if (statusKey) {
-            const statusVal: unknown = cache.frontmatter?.[statusKey];
-            const statusText =
-                typeof statusVal === "boolean" || typeof statusVal === "string" || typeof statusVal === "number"
-                    ? String(statusVal)
-                    : "";
-            parts.push(`st:${statusText}`);
-        }
 
         if (cache.frontmatterLinks) {
             for (const lc of cache.frontmatterLinks) {
@@ -332,19 +323,6 @@ export class VaultHierarchyIndex {
         const label = file ? this.getFileDisplayLabel(file) : path;
         const title = file ? file.basename : path;
 
-        let status: boolean | null = null;
-        const statusKey = settings.statusField.trim();
-        if (statusKey) {
-            const rawStatus: unknown = cache?.frontmatter?.[statusKey];
-            if (typeof rawStatus === "boolean") {
-                status = rawStatus;
-            } else if (typeof rawStatus === "string") {
-                const lower = rawStatus.trim().toLowerCase();
-                if (lower === "true") status = true;
-                else if (lower === "false") status = false;
-            }
-        }
-
         const tags = cache ? (getAllTags(cache) ?? []).map((t) => t.replace(/^#/, "")) : [];
         const { shape, color } = this.resolveNodeStyle(path, tags);
         const requiresCount = this.requiresMap.get(path)?.length ?? 0;
@@ -355,7 +333,6 @@ export class VaultHierarchyIndex {
             title,
             shape,
             color,
-            status,
             requiresCount,
             tags,
             isCenter,
@@ -365,7 +342,8 @@ export class VaultHierarchyIndex {
     extractSubgraph(
         centerPath: string,
         depth: number,
-        searchFilter: string
+        searchFilter: string,
+        direction: DepthDirection = "both"
     ): SubgraphData {
         this.ensureBuilt();
 
@@ -374,9 +352,13 @@ export class VaultHierarchyIndex {
 
         const getNeighbors = (nodePath: string): string[] => {
             const neighbors: string[] = [];
-            for (const p of this.parents.get(nodePath) ?? []) neighbors.push(p);
+            if (direction === "both" || direction === "up") {
+                for (const p of this.parents.get(nodePath) ?? []) neighbors.push(p);
+            }
             for (const s of this.siblings.get(nodePath) ?? []) neighbors.push(s);
-            for (const c of this.children.get(nodePath) ?? []) neighbors.push(c);
+            if (direction === "both" || direction === "down") {
+                for (const c of this.children.get(nodePath) ?? []) neighbors.push(c);
+            }
             return neighbors;
         };
 

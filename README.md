@@ -17,7 +17,6 @@ All frontmatter field names are **fully configurable in the plugin settings**. B
 | **Child** | `down`, `child`, `childs` | Below the current note |
 | **Prerequisites** | `requires` | Shown as an interactive hover list (not drawn as tree edges) |
 | **Display Label** | `aliases` | Used as the node label instead of raw filenames |
-| **Boolean Status** | *(optional, empty by default)* | Renders green/red border for `true`/`false` (e.g. `reviewed`, `correct`) |
 
 **Implied reverse relations are supported automatically:** if Note B has `up: [[Note A]]`, opening Note A will automatically display Note B as its child below it, even if Note A does not list `down: [[Note B]]`.
 
@@ -42,7 +41,7 @@ requires:
 ## Features
 
 - **Deterministic Tree Hierarchy:** Parents above, siblings side-by-side on the same level, children below — anchored on your active note.
-- **Configurable Frontmatter Schema:** Customize parent, child, sibling, requires, label, and optional boolean status field names in Settings.
+- **Configurable Frontmatter Schema:** Customize parent, child, sibling, requires, and label field names in Settings.
 - **Dynamic Node Style Rules:** Assign custom shapes (`ellipse`, `round-rectangle`, `rectangle`, `hexagon`, `diamond`, `triangle`) and colors to notes matching any **folder path prefix** or **`#tag`** (evaluated top-to-bottom).
 - **Configurable Depth:** Switch between `1`, `2`, `3`, or `∞` (full connected hierarchy) hops directly in the toolbar.
 - **Interactive `requires` Hover List:** Toggleable button (`Requires`) in the toolbar. When enabled, notes with prerequisites get a subtle outline indicator and hovering a node opens a floating list of all its `requires` notes (clickable to open directly).

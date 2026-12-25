@@ -1,6 +1,6 @@
 import { App, PluginSettingTab, Setting } from "obsidian";
 import type StructuredGraphPlugin from "./main";
-import { NodeShapeType, NodeStyleMatchType, NodeStyleRule } from "./types";
+import { DepthDirection, NodeShapeType, NodeStyleMatchType, NodeStyleRule } from "./types";
 
 const SHAPE_OPTIONS: Record<NodeShapeType, string> = {
     ellipse: "Circle (Ellipse)",
@@ -103,33 +103,6 @@ export class StructuredGraphSettingTab extends PluginSettingTab {
                     })
             );
 
-        new Setting(containerEl)
-            .setName("Boolean status field (optional)")
-            .setDesc("Optional true/false frontmatter field rendered as a green/red border (e.g. `correct`, `reviewed`). Leave empty to disable.")
-            .addText((text) =>
-                text
-                    .setPlaceholder("e.g. reviewed")
-                    .setValue(this.plugin.settings.statusField)
-                    .onChange(async (value) => {
-                        this.plugin.settings.statusField = value.trim();
-                        await this.plugin.saveSettings();
-                        this.plugin.refreshOpenViews();
-                    })
-            );
-
-        new Setting(containerEl)
-            .setName("Show status border")
-            .setDesc("Highlight nodes with green/red borders based on the configured boolean status field.")
-            .addToggle((toggle) =>
-                toggle
-                    .setValue(this.plugin.settings.showStatusBorder)
-                    .onChange(async (value) => {
-                        this.plugin.settings.showStatusBorder = value;
-                        await this.plugin.saveSettings();
-                        this.plugin.refreshOpenViews();
-                    })
-            );
-
         // -------------------- Node Appearance & Style Rules --------------------
         new Setting(containerEl).setName("Node appearance & style rules").setHeading();
 
@@ -197,6 +170,23 @@ export class StructuredGraphSettingTab extends PluginSettingTab {
                     .onChange(async (value) => {
                         this.plugin.settings.defaultDepth = Number(value);
                         await this.plugin.saveSettings();
+                    })
+            );
+
+        new Setting(containerEl)
+            .setName("Default depth direction")
+            .setDesc("Direction in which the configured depth expands from the active note (siblings are included along the path).")
+            .addDropdown((dd) =>
+                dd
+                    .addOption("both", "Both directions (up & down)")
+                    .addOption("up", "Up only (parents)")
+                    .addOption("down", "Down only (children)")
+                    .setValue(this.plugin.settings.defaultDirection)
+                    .onChange(async (value) => {
+                        const dir = value as DepthDirection;
+                        this.plugin.settings.defaultDirection = dir;
+                        await this.plugin.saveSettings();
+                        this.plugin.applyDirectionToOpenViews(dir);
                     })
             );
 

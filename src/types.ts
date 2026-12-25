@@ -29,13 +29,14 @@ export interface GraphNodeData {
     title: string;
     shape: NodeShapeType;
     color: string;
-    status: boolean | null;
     requiresCount: number;
     tags: string[];
     isCenter: boolean;
 }
 
 export type EdgeKind = "hierarchy" | "sibling";
+
+export type DepthDirection = "both" | "up" | "down";
 
 export interface GraphEdgeData {
     id: string;
@@ -60,16 +61,15 @@ export interface StructuredGraphSettings {
     siblingFields: string[];
     requiresFields: string[];
     labelField: string;
-    statusField: string;
 
     // Node styling
     defaultNodeShape: NodeShapeType;
     defaultNodeColor: string;
     nodeStyleRules: NodeStyleRule[];
-    showStatusBorder: boolean;
 
     // Graph & interaction
     defaultDepth: number;
+    defaultDirection: DepthDirection;
     showRequiresOnHover: boolean;
     openInNewTab: boolean;
     treeStepX: number;
@@ -82,14 +82,13 @@ export const DEFAULT_SETTINGS: StructuredGraphSettings = {
     siblingFields: ["sibling", "siblings"],
     requiresFields: ["requires"],
     labelField: "aliases",
-    statusField: "",
 
     defaultNodeShape: "ellipse",
     defaultNodeColor: "#52b7e0",
     nodeStyleRules: [],
-    showStatusBorder: true,
 
     defaultDepth: 2,
+    defaultDirection: "both",
     showRequiresOnHover: true,
     openInNewTab: true,
     treeStepX: 210,

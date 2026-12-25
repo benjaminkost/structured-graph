@@ -3,6 +3,7 @@ import cytoscape, { Core, ElementDefinition, NodeSingular, StylesheetStyle } fro
 import { computeTreePositions } from "./layouts";
 import { RequiresTooltip } from "./requiresTooltip";
 import {
+    DepthDirection,
     GraphNodeData,
     SubgraphData,
     VIEW_TYPE_STRUCTURED_GRAPH,
@@ -17,6 +18,7 @@ export class StructuredGraphView extends ItemView {
 
     private centerPath: string | null = null;
     private depth: number;
+    private direction: DepthDirection;
     private isLocked = false;
     private searchQuery = "";
 
@@ -27,6 +29,7 @@ export class StructuredGraphView extends ItemView {
     private searchInput!: HTMLInputElement;
 
     private depthButtons = new Map<number, HTMLButtonElement>();
+    private directionButtons = new Map<DepthDirection, HTMLButtonElement>();
     private requiresBtn!: HTMLButtonElement;
     private lockBtn!: HTMLButtonElement;
 
@@ -41,6 +44,7 @@ export class StructuredGraphView extends ItemView {
         super(leaf);
         this.plugin = plugin;
         this.depth = plugin.settings.defaultDepth;
+        this.direction = plugin.settings.defaultDirection;
     }
 
     getViewType(): string {
@@ -116,6 +120,13 @@ export class StructuredGraphView extends ItemView {
         this.renderGraph();
     }
 
+    setDirection(direction: DepthDirection): void {
+        if (this.direction === direction) return;
+        this.direction = direction;
+        this.updateToolbarState();
+        this.renderGraph();
+    }
+
     toggleRequiresHover(): void {
         this.plugin.settings.showRequiresOnHover = !this.plugin.settings.showRequiresOnHover;
         void this.plugin.saveSettings();
@@ -149,6 +160,22 @@ export class StructuredGraphView extends ItemView {
             });
             btn.addEventListener("click", () => this.setDepth(val));
             this.depthButtons.set(val, btn);
+        }
+
+        const directionGroup = this.toolbarEl.createDiv({ cls: "hg-btn-group" });
+        const directionDefs: [DepthDirection, string, string][] = [
+            ["up", "arrow-up", "Direction: Up only (parents & siblings)"],
+            ["both", "arrow-up-down", "Direction: Both directions (up & down)"],
+            ["down", "arrow-down", "Direction: Down only (children & siblings)"],
+        ];
+        for (const [dir, icon, tooltip] of directionDefs) {
+            const btn = directionGroup.createEl("button", {
+                cls: "hg-btn hg-btn-icon-only",
+                attr: { title: tooltip, "aria-label": tooltip },
+            });
+            setIcon(btn, icon);
+            btn.addEventListener("click", () => this.setDirection(dir));
+            this.directionButtons.set(dir, btn);
         }
 
         const actionsGroup = this.toolbarEl.createDiv({ cls: "hg-btn-group" });
@@ -196,6 +223,9 @@ export class StructuredGraphView extends ItemView {
         for (const [d, btn] of this.depthButtons) {
             btn.toggleClass("is-active", d === this.depth);
         }
+        for (const [dir, btn] of this.directionButtons) {
+            btn.toggleClass("is-active", dir === this.direction);
+        }
         this.requiresBtn.toggleClass("is-active", this.plugin.settings.showRequiresOnHover);
         this.lockBtn.toggleClass("is-active", this.isLocked);
         this.lockBtn.empty();
@@ -225,7 +255,8 @@ export class StructuredGraphView extends ItemView {
         const subgraph = this.plugin.index.extractSubgraph(
             this.centerPath,
             this.depth,
-            this.searchQuery
+            this.searchQuery,
+            this.direction
         );
 
         const nextSignature = this.computeSubgraphSignature(subgraph);
@@ -254,11 +285,11 @@ export class StructuredGraphView extends ItemView {
 
     private computeSubgraphSignature(subgraph: SubgraphData): string {
         const s = this.plugin.settings;
-        const header = `${this.centerPath}|${this.depth}|${this.searchQuery}|${s.showStatusBorder}|${s.treeStepX}|${s.treeStepY}`;
+        const header = `${this.centerPath}|${this.depth}|${this.direction}|${this.searchQuery}|${s.treeStepX}|${s.treeStepY}`;
         const nodesSig = subgraph.nodes
             .map(
                 (n) =>
-                    `${n.id}:${n.label}:${n.shape}:${n.color}:${n.status}:${n.requiresCount}:${n.isCenter ? 1 : 0}`
+                    `${n.id}:${n.label}:${n.shape}:${n.color}:${n.requiresCount}:${n.isCenter ? 1 : 0}`
             )
             .join(";");
         const edgesSig = subgraph.edges.map((e) => e.id).join(";");
@@ -271,10 +302,6 @@ export class StructuredGraphView extends ItemView {
         for (const node of subgraph.nodes) {
             const classes: string[] = [];
             if (node.isCenter) classes.push("is-center");
-            if (this.plugin.settings.showStatusBorder) {
-                if (node.status === true) classes.push("status-true");
-                else if (node.status === false) classes.push("status-false");
-            }
             if (this.plugin.settings.showRequiresOnHover && node.requiresCount > 0) {
                 classes.push("has-requires");
             }
@@ -459,20 +486,6 @@ export class StructuredGraphView extends ItemView {
                     "border-width": 2,
                     "border-color": bgPrimary,
                     shape: "data(shape)" as unknown as cytoscape.Css.NodeShape,
-                },
-            },
-            {
-                selector: "node.status-true",
-                style: {
-                    "border-color": "#22c55e",
-                    "border-width": 3,
-                },
-            },
-            {
-                selector: "node.status-false",
-                style: {
-                    "border-color": "#ef4444",
-                    "border-width": 3,
                 },
             },
             {

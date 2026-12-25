@@ -3,6 +3,7 @@ import { StructuredGraphView } from "./graphView";
 import { StructuredGraphSettingTab } from "./settingsTab";
 import {
     DEFAULT_SETTINGS,
+    DepthDirection,
     StructuredGraphSettings,
     VIEW_TYPE_STRUCTURED_GRAPH,
 } from "./types";
@@ -86,6 +87,13 @@ export default class StructuredGraphPlugin extends Plugin {
         if (!Array.isArray(this.settings.nodeStyleRules)) {
             this.settings.nodeStyleRules = [];
         }
+        if (
+            this.settings.defaultDirection !== "both" &&
+            this.settings.defaultDirection !== "up" &&
+            this.settings.defaultDirection !== "down"
+        ) {
+            this.settings.defaultDirection = "both";
+        }
     }
 
     async saveSettings(): Promise<void> {
@@ -128,6 +136,12 @@ export default class StructuredGraphPlugin extends Plugin {
     refreshOpenViews(force = false): void {
         for (const view of this.getOpenViews()) {
             view.refresh(force);
+        }
+    }
+
+    applyDirectionToOpenViews(direction: DepthDirection): void {
+        for (const view of this.getOpenViews()) {
+            view.setDirection(direction);
         }
     }
 
