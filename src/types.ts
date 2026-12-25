@@ -90,7 +90,7 @@ export const DEFAULT_SETTINGS: StructuredGraphSettings = {
     defaultDepth: 2,
     defaultDirection: "both",
     showRequiresOnHover: true,
-    openInNewTab: true,
+    openInNewTab: false,
     treeStepX: 210,
     treeStepY: 145,
 };

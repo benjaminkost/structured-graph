@@ -205,7 +205,7 @@ export class StructuredGraphSettingTab extends PluginSettingTab {
 
         new Setting(containerEl)
             .setName("Open note in new tab on click")
-            .setDesc("Single-click opens the note in a new tab; double-click focuses that note as the new tree center.")
+            .setDesc("When off (default), single-click opens the note in the current tab (hold Cmd/Ctrl to open in a new tab); double-click focuses that note as the new tree center.")
             .addToggle((toggle) =>
                 toggle
                     .setValue(this.plugin.settings.openInNewTab)

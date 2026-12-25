@@ -72,8 +72,8 @@ export class StructuredGraphView extends ItemView {
         });
         this.footerEl = container.createDiv({ cls: "hg-footer" });
 
-        this.requiresTooltip = new RequiresTooltip(this.app, container, (path) => {
-            this.openNote(path);
+        this.requiresTooltip = new RequiresTooltip(this.app, container, (path, forceNewTab) => {
+            this.openNote(path, forceNewTab);
         });
 
         this.resizeObserver = new ResizeObserver((entries) => {
@@ -415,6 +415,8 @@ export class StructuredGraphView extends ItemView {
         this.cy.on("tap", "node", (evt) => {
             const node = evt.target as NodeSingular;
             const nodeId: string = node.id();
+            const orig = evt.originalEvent as MouseEvent | undefined;
+            const forceNewTab = Boolean(orig && (orig.metaKey || orig.ctrlKey));
             if (this.tapTimer !== null && this.lastTappedId === nodeId) {
                 window.clearTimeout(this.tapTimer);
                 this.tapTimer = null;
@@ -430,18 +432,51 @@ export class StructuredGraphView extends ItemView {
             this.tapTimer = window.setTimeout(() => {
                 this.tapTimer = null;
                 this.lastTappedId = null;
-                this.openNote(nodeId);
+                this.openNote(nodeId, forceNewTab);
             }, 220);
         });
     }
 
-    private openNote(path: string): void {
+    private resolveTargetLeaf(openNewTab: boolean): WorkspaceLeaf {
+        if (openNewTab) {
+            return this.app.workspace.getLeaf("tab");
+        }
+
+        const isReusableLeaf = (leaf: WorkspaceLeaf | null): leaf is WorkspaceLeaf =>
+            Boolean(leaf && leaf !== this.leaf && !leaf.getViewState().pinned);
+
+        const mdLeaves = this.app.workspace.getLeavesOfType("markdown");
+
+        const lastMd = this.plugin.getLastMarkdownLeaf();
+        if (isReusableLeaf(lastMd) && mdLeaves.includes(lastMd)) {
+            return lastMd;
+        }
+
+        const recent = this.app.workspace.getMostRecentLeaf(this.app.workspace.rootSplit);
+        if (isReusableLeaf(recent)) {
+            return recent;
+        }
+
+        if (this.centerPath) {
+            const centerLeaf = mdLeaves.find((l) => {
+                const f = (l.view as { file?: TFile }).file;
+                return f instanceof TFile && f.path === this.centerPath && isReusableLeaf(l);
+            });
+            if (centerLeaf) return centerLeaf;
+        }
+
+        const firstReusable = mdLeaves.find((l) => isReusableLeaf(l));
+        if (firstReusable) return firstReusable;
+
+        return this.app.workspace.getLeaf("tab");
+    }
+
+    private openNote(path: string, forceNewTab = false): void {
         const file = this.app.vault.getFileByPath(path);
         if (!(file instanceof TFile)) return;
-        const leaf = this.plugin.settings.openInNewTab
-            ? this.app.workspace.getLeaf("tab")
-            : this.app.workspace.getLeaf(false);
+        const leaf = this.resolveTargetLeaf(forceNewTab || this.plugin.settings.openInNewTab);
         void leaf.openFile(file);
+        this.app.workspace.setActiveLeaf(leaf, { focus: true });
     }
 
     private updateFooter(subgraph: SubgraphData): void {

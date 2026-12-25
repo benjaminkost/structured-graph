@@ -13,6 +13,7 @@ export default class StructuredGraphPlugin extends Plugin {
     settings: StructuredGraphSettings = { ...DEFAULT_SETTINGS };
     index!: VaultHierarchyIndex;
     private refreshTimer: number | null = null;
+    private lastMarkdownLeaf: WorkspaceLeaf | null = null;
 
     async onload(): Promise<void> {
         await this.loadSettings();
@@ -40,6 +41,7 @@ export default class StructuredGraphPlugin extends Plugin {
                 if (!leaf) return;
                 const viewFile = (leaf.view as { file?: TFile }).file;
                 if (viewFile instanceof TFile && viewFile.extension === "md") {
+                    this.lastMarkdownLeaf = leaf;
                     for (const graphView of this.getOpenViews()) {
                         graphView.setCenterPath(viewFile.path);
                     }
@@ -79,6 +81,11 @@ export default class StructuredGraphPlugin extends Plugin {
             window.clearTimeout(this.refreshTimer);
             this.refreshTimer = null;
         }
+        this.lastMarkdownLeaf = null;
+    }
+
+    getLastMarkdownLeaf(): WorkspaceLeaf | null {
+        return this.lastMarkdownLeaf;
     }
 
     async loadSettings(): Promise<void> {

@@ -6,9 +6,13 @@ export class RequiresTooltip {
     private containerEl: HTMLElement;
     private tooltipEl: HTMLDivElement;
     private hideTimer: number | null = null;
-    private onOpenNote: (path: string) => void;
+    private onOpenNote: (path: string, forceNewTab?: boolean) => void;
 
-    constructor(app: App, containerEl: HTMLElement, onOpenNote: (path: string) => void) {
+    constructor(
+        app: App,
+        containerEl: HTMLElement,
+        onOpenNote: (path: string, forceNewTab?: boolean) => void
+    ) {
         this.app = app;
         this.containerEl = containerEl;
         this.onOpenNote = onOpenNote;
@@ -60,7 +64,7 @@ export class RequiresTooltip {
                     evt.preventDefault();
                     evt.stopPropagation();
                     this.hideImmediate();
-                    this.onOpenNote(targetPath);
+                    this.onOpenNote(targetPath, evt.metaKey || evt.ctrlKey);
                 });
             } else {
                 li.addClass("is-unresolved");
