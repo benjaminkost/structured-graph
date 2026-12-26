@@ -38,6 +38,16 @@ export type EdgeKind = "hierarchy" | "sibling";
 
 export type DepthDirection = "both" | "up" | "down";
 
+export type OpenViewLocation = "sidebar" | "tab";
+
+export interface StructuredGraphViewState {
+    centerPath?: string | null;
+    depth?: number;
+    direction?: DepthDirection;
+    searchQuery?: string;
+    isLocked?: boolean;
+}
+
 export interface GraphEdgeData {
     id: string;
     source: string;
@@ -70,6 +80,7 @@ export interface StructuredGraphSettings {
     // Graph & interaction
     defaultDepth: number;
     defaultDirection: DepthDirection;
+    defaultOpenLocation: OpenViewLocation;
     showRequiresOnHover: boolean;
     openInNewTab: boolean;
     treeStepX: number;
@@ -89,6 +100,7 @@ export const DEFAULT_SETTINGS: StructuredGraphSettings = {
 
     defaultDepth: 2,
     defaultDirection: "both",
+    defaultOpenLocation: "sidebar",
     showRequiresOnHover: true,
     openInNewTab: false,
     treeStepX: 210,

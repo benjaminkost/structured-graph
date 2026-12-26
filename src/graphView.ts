@@ -1,10 +1,11 @@
-import { ItemView, setIcon, TFile, WorkspaceLeaf } from "obsidian";
+import { ItemView, setIcon, TFile, ViewStateResult, WorkspaceLeaf } from "obsidian";
 import cytoscape, { Core, ElementDefinition, NodeSingular, StylesheetStyle } from "cytoscape";
 import { computeTreePositions } from "./layouts";
 import { RequiresTooltip } from "./requiresTooltip";
 import {
     DepthDirection,
     GraphNodeData,
+    StructuredGraphViewState,
     SubgraphData,
     VIEW_TYPE_STRUCTURED_GRAPH,
 } from "./types";
@@ -32,6 +33,7 @@ export class StructuredGraphView extends ItemView {
     private directionButtons = new Map<DepthDirection, HTMLButtonElement>();
     private requiresBtn!: HTMLButtonElement;
     private lockBtn!: HTMLButtonElement;
+    private popoutBtn!: HTMLButtonElement;
 
     private tapTimer: number | null = null;
     private lastTappedId: string | null = null;
@@ -57,6 +59,58 @@ export class StructuredGraphView extends ItemView {
 
     getIcon(): string {
         return "git-fork";
+    }
+
+    getCenterPath(): string | null {
+        return this.centerPath;
+    }
+
+    getState(): Record<string, unknown> {
+        return {
+            centerPath: this.centerPath,
+            depth: this.depth,
+            direction: this.direction,
+            searchQuery: this.searchQuery,
+            isLocked: this.isLocked,
+        };
+    }
+
+    async setState(state: unknown, result: ViewStateResult): Promise<void> {
+        await super.setState(state, result);
+        if (state && typeof state === "object") {
+            this.applyState(state as StructuredGraphViewState);
+        }
+    }
+
+    applyState(state: StructuredGraphViewState): void {
+        if (state.centerPath !== undefined) {
+            this.centerPath = typeof state.centerPath === "string" ? state.centerPath : null;
+        }
+        if (typeof state.depth === "number" && !isNaN(state.depth)) {
+            this.depth = state.depth;
+        }
+        if (state.direction === "both" || state.direction === "up" || state.direction === "down") {
+            this.direction = state.direction;
+        }
+        if (typeof state.searchQuery === "string") {
+            this.searchQuery = state.searchQuery;
+            if (this.searchInput) {
+                this.searchInput.value = this.searchQuery;
+            }
+        }
+        if (typeof state.isLocked === "boolean") {
+            this.isLocked = state.isLocked;
+        }
+        if (this.requiresBtn && this.lockBtn && this.popoutBtn) {
+            this.updateToolbarState();
+        }
+        if (this.canvasEl) {
+            this.renderGraph(true);
+        }
+    }
+
+    private isInMainTab(): boolean {
+        return this.leaf.getRoot() === this.app.workspace.rootSplit;
     }
 
     async onOpen(): Promise<void> {
@@ -94,10 +148,13 @@ export class StructuredGraphView extends ItemView {
         });
         this.resizeObserver.observe(this.canvasEl);
 
-        const activeFile = this.app.workspace.getActiveFile();
-        if (activeFile && activeFile.extension === "md") {
-            this.centerPath = activeFile.path;
+        if (!this.centerPath) {
+            const activeFile = this.app.workspace.getActiveFile();
+            if (activeFile && activeFile.extension === "md") {
+                this.centerPath = activeFile.path;
+            }
         }
+        this.updateToolbarState();
         this.renderGraph();
     }
 
@@ -206,6 +263,24 @@ export class StructuredGraphView extends ItemView {
             this.cy?.fit(undefined, 36);
         });
 
+        this.popoutBtn = actionsGroup.createEl("button", {
+            cls: "hg-btn hg-btn-icon-only",
+        });
+        this.popoutBtn.addEventListener("click", () => {
+            const state: StructuredGraphViewState = {
+                centerPath: this.centerPath,
+                depth: this.depth,
+                direction: this.direction,
+                searchQuery: this.searchQuery,
+                isLocked: this.isLocked,
+            };
+            if (this.isInMainTab()) {
+                void this.plugin.openInSidebar(state);
+            } else {
+                void this.plugin.openInTab(state, false);
+            }
+        });
+
         this.searchInput = this.toolbarEl.createEl("input", {
             cls: "hg-search-input",
             type: "search",
@@ -230,10 +305,22 @@ export class StructuredGraphView extends ItemView {
         this.lockBtn.toggleClass("is-active", this.isLocked);
         this.lockBtn.empty();
         setIcon(this.lockBtn, this.isLocked ? "lock" : "unlock");
+        this.updatePopoutButton();
+    }
+
+    private updatePopoutButton(): void {
+        if (!this.popoutBtn) return;
+        const inTab = this.isInMainTab();
+        const tooltip = inTab ? "Open graph in right sidebar" : "Open graph in new tab";
+        this.popoutBtn.setAttribute("title", tooltip);
+        this.popoutBtn.setAttribute("aria-label", tooltip);
+        this.popoutBtn.empty();
+        setIcon(this.popoutBtn, inTab ? "panel-right" : "external-link");
     }
 
     private renderGraph(force = false): void {
         this.requiresTooltip?.hideImmediate();
+        this.updatePopoutButton();
 
         if (!this.centerPath || !this.app.vault.getFileByPath(this.centerPath)) {
             this.emptyEl.removeClass("is-hidden");

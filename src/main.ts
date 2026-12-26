@@ -4,7 +4,9 @@ import { StructuredGraphSettingTab } from "./settingsTab";
 import {
     DEFAULT_SETTINGS,
     DepthDirection,
+    OpenViewLocation,
     StructuredGraphSettings,
+    StructuredGraphViewState,
     VIEW_TYPE_STRUCTURED_GRAPH,
 } from "./types";
 import { VaultHierarchyIndex } from "./vaultIndex";
@@ -101,35 +103,90 @@ export default class StructuredGraphPlugin extends Plugin {
         ) {
             this.settings.defaultDirection = "both";
         }
+        if (
+            this.settings.defaultOpenLocation !== "sidebar" &&
+            this.settings.defaultOpenLocation !== "tab"
+        ) {
+            this.settings.defaultOpenLocation = "sidebar";
+        }
     }
 
     async saveSettings(): Promise<void> {
         await this.saveData(this.settings);
     }
 
-    async activateView(): Promise<void> {
+    private resolveActiveMarkdownPath(): string | null {
+        const activeFile = this.app.workspace.getActiveFile();
+        if (activeFile instanceof TFile && activeFile.extension === "md") {
+            return activeFile.path;
+        }
+        const lastFile = (this.lastMarkdownLeaf?.view as { file?: TFile } | undefined)?.file;
+        if (lastFile instanceof TFile && lastFile.extension === "md") {
+            return lastFile.path;
+        }
+        for (const view of this.getOpenViews()) {
+            const p = view.getCenterPath();
+            if (p) return p;
+        }
+        return null;
+    }
+
+    async openInSidebar(initialState?: StructuredGraphViewState): Promise<void> {
         const { workspace } = this.app;
-        const activeFile = workspace.getActiveFile();
+        const centerPath = initialState?.centerPath ?? this.resolveActiveMarkdownPath();
+        const nextState: StructuredGraphViewState = { ...initialState, centerPath };
 
         let leaf: WorkspaceLeaf | null =
-            workspace.getLeavesOfType(VIEW_TYPE_STRUCTURED_GRAPH)[0] ?? null;
+            workspace
+                .getLeavesOfType(VIEW_TYPE_STRUCTURED_GRAPH)
+                .find((l) => l.getRoot() !== workspace.rootSplit) ?? null;
+
         if (!leaf) {
-            leaf = workspace.getRightLeaf(false);
-            if (!leaf) {
-                leaf = workspace.getLeaf(true);
-            }
+            leaf = workspace.getRightLeaf(false) ?? workspace.getLeaf("tab");
             await leaf.setViewState({
                 type: VIEW_TYPE_STRUCTURED_GRAPH,
                 active: true,
+                state: { ...nextState },
             });
+        } else if (leaf.view instanceof StructuredGraphView) {
+            leaf.view.applyState(nextState);
         }
 
         await workspace.revealLeaf(leaf);
-        if (activeFile instanceof TFile && activeFile.extension === "md") {
-            const view = leaf.view;
-            if (view instanceof StructuredGraphView) {
-                view.setCenterPath(activeFile.path, true);
-            }
+    }
+
+    async openInTab(initialState?: StructuredGraphViewState, reuseExisting = false): Promise<void> {
+        const { workspace } = this.app;
+        const centerPath = initialState?.centerPath ?? this.resolveActiveMarkdownPath();
+        const nextState: StructuredGraphViewState = { ...initialState, centerPath };
+
+        let leaf: WorkspaceLeaf | null = null;
+        if (reuseExisting) {
+            leaf =
+                workspace
+                    .getLeavesOfType(VIEW_TYPE_STRUCTURED_GRAPH)
+                    .find((l) => l.getRoot() === workspace.rootSplit) ?? null;
+        }
+
+        if (!leaf) {
+            leaf = workspace.getLeaf("tab");
+            await leaf.setViewState({
+                type: VIEW_TYPE_STRUCTURED_GRAPH,
+                active: true,
+                state: { ...nextState },
+            });
+        } else if (leaf.view instanceof StructuredGraphView) {
+            leaf.view.applyState(nextState);
+        }
+
+        await workspace.revealLeaf(leaf);
+    }
+
+    async activateView(): Promise<void> {
+        if (this.settings.defaultOpenLocation === "tab") {
+            await this.openInTab(undefined, true);
+        } else {
+            await this.openInSidebar();
         }
     }
 
@@ -173,6 +230,22 @@ export default class StructuredGraphPlugin extends Plugin {
             name: "Open view",
             callback: () => {
                 void this.activateView();
+            },
+        });
+
+        this.addCommand({
+            id: "open-in-tab",
+            name: "Open in new tab",
+            callback: () => {
+                void this.openInTab();
+            },
+        });
+
+        this.addCommand({
+            id: "open-in-sidebar",
+            name: "Open in right sidebar",
+            callback: () => {
+                void this.openInSidebar();
             },
         });
 

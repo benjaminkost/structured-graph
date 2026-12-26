@@ -1,6 +1,6 @@
 import { App, PluginSettingTab, Setting } from "obsidian";
 import type StructuredGraphPlugin from "./main";
-import { DepthDirection, NodeShapeType, NodeStyleMatchType, NodeStyleRule } from "./types";
+import { DepthDirection, NodeShapeType, NodeStyleMatchType, NodeStyleRule, OpenViewLocation } from "./types";
 
 const SHAPE_OPTIONS: Record<NodeShapeType, string> = {
     ellipse: "Circle (Ellipse)",
@@ -156,6 +156,20 @@ export class StructuredGraphSettingTab extends PluginSettingTab {
 
         // -------------------- Graph & Interaction --------------------
         new Setting(containerEl).setName("Graph & interaction").setHeading();
+
+        new Setting(containerEl)
+            .setName("Default view location")
+            .setDesc("Where clicking the ribbon icon or running 'Open view' opens Structured Graph.")
+            .addDropdown((dd) =>
+                dd
+                    .addOption("sidebar", "Right sidebar")
+                    .addOption("tab", "Main tab")
+                    .setValue(this.plugin.settings.defaultOpenLocation)
+                    .onChange(async (value) => {
+                        this.plugin.settings.defaultOpenLocation = value as OpenViewLocation;
+                        await this.plugin.saveSettings();
+                    })
+            );
 
         new Setting(containerEl)
             .setName("Default depth")
